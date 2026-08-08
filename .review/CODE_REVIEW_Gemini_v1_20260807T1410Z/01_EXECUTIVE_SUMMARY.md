@@ -1,12 +1,12 @@
 # Executive Summary
 
-[<- Back to Index](00_CODE_REVIEW_CLAUDE_v1_20260807T1410Z.md) | [Next: Risks and Issues ->](02_RISKS_AND_ISSUES.md)
+[<- Back to Index](00_CODE_REVIEW_Gemini_v1_20260807T1410Z.md) | [Next: Risks and Issues ->](02_RISKS_AND_ISSUES.md)
 
 ---
 
 ## Role and Objective
 
-**Reviewer:** AI assistant (CLAUDE Claude 3.7 Sonnet)
+**Reviewer:** AI assistant (CLAUDE Gemini)
 **Role:** Senior Test Automation Architect / Senior Software Engineer
 **Scope:** Evaluation of `markdown-renderer` portfolio project
 
@@ -46,4 +46,4 @@
 
 ---
 
-[<- Back to Index](00_CODE_REVIEW_CLAUDE_v1_20260807T1410Z.md) | [Next: Risks and Issues ->](02_RISKS_AND_ISSUES.md)
+[<- Back to Index](00_CODE_REVIEW_Gemini_v1_20260807T1410Z.md) | [Next: Risks and Issues ->](02_RISKS_AND_ISSUES.md)
