@@ -1,6 +1,6 @@
 # Risks and Issues
 
-[<- Executive Summary](01_EXECUTIVE_SUMMARY.md) | [Back to Index](00_CODE_REVIEW_CLAUDE_v1_20260807T1410Z.md) | [Next: Project Reviews ->](03_PROJECT_REVIEWS/PROJECT_001_markdown-renderer.md)
+[<- Executive Summary](01_EXECUTIVE_SUMMARY.md) | [Back to Index](00_CODE_REVIEW_Gemini_v1_20260807T1410Z.md) | [Next: Project Reviews ->](03_PROJECT_REVIEWS/PROJECT_001_markdown-renderer.md)
 
 ---
 
@@ -105,4 +105,4 @@ This section lists prioritized findings identified during the code review of `ma
 
 ---
 
-[<- Executive Summary](01_EXECUTIVE_SUMMARY.md) | [Back to Index](00_CODE_REVIEW_CLAUDE_v1_20260807T1410Z.md) | [Next: Project Reviews ->](03_PROJECT_REVIEWS/PROJECT_001_markdown-renderer.md)
+[<- Executive Summary](01_EXECUTIVE_SUMMARY.md) | [Back to Index](00_CODE_REVIEW_Gemini_v1_20260807T1410Z.md) | [Next: Project Reviews ->](03_PROJECT_REVIEWS/PROJECT_001_markdown-renderer.md)

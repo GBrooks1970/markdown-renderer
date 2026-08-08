@@ -1,6 +1,6 @@
 # Architecture Assessment
 
-[<- Recommendations](05_RECOMMENDATIONS.md) | [Back to Index](00_CODE_REVIEW_CLAUDE_v1_20260807T1410Z.md) | [Next: Migration Plans ->](07_MIGRATION_PLANS.md)
+[<- Recommendations](05_RECOMMENDATIONS.md) | [Back to Index](00_CODE_REVIEW_Gemini_v1_20260807T1410Z.md) | [Next: Migration Plans ->](07_MIGRATION_PLANS.md)
 
 ---
 
@@ -44,4 +44,4 @@ This document assesses `markdown-renderer` against standard software engineering
 
 ---
 
-[<- Recommendations](05_RECOMMENDATIONS.md) | [Back to Index](00_CODE_REVIEW_CLAUDE_v1_20260807T1410Z.md) | [Next: Migration Plans ->](07_MIGRATION_PLANS.md)
+[<- Recommendations](05_RECOMMENDATIONS.md) | [Back to Index](00_CODE_REVIEW_Gemini_v1_20260807T1410Z.md) | [Next: Migration Plans ->](07_MIGRATION_PLANS.md)

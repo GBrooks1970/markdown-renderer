@@ -1,6 +1,6 @@
 # Cross-Cutting Analysis (In-Repo)
 
-[<- Project Reviews](03_PROJECT_REVIEWS/PROJECT_001_markdown-renderer.md) | [Back to Index](00_CODE_REVIEW_CLAUDE_v1_20260807T1410Z.md) | [Next: Recommendations ->](05_RECOMMENDATIONS.md)
+[<- Project Reviews](03_PROJECT_REVIEWS/PROJECT_001_markdown-renderer.md) | [Back to Index](00_CODE_REVIEW_Gemini_v1_20260807T1410Z.md) | [Next: Recommendations ->](05_RECOMMENDATIONS.md)
 
 ---
 
@@ -53,4 +53,4 @@ As a single-repository project, this section evaluates cross-cutting architectur
 
 ---
 
-[<- Project Reviews](03_PROJECT_REVIEWS/PROJECT_001_markdown-renderer.md) | [Back to Index](00_CODE_REVIEW_CLAUDE_v1_20260807T1410Z.md) | [Next: Recommendations ->](05_RECOMMENDATIONS.md)
+[<- Project Reviews](03_PROJECT_REVIEWS/PROJECT_001_markdown-renderer.md) | [Back to Index](00_CODE_REVIEW_Gemini_v1_20260807T1410Z.md) | [Next: Recommendations ->](05_RECOMMENDATIONS.md)
