@@ -9,7 +9,7 @@
 
 ## Overall Verdict
 
-`markdown-renderer` is a well-scoped, readable, zero-build offline Markdown viewer that honours its core architectural constraints (static HTML/CSS/vanilla JS, vendored libraries, `file://` compatibility, honest browser fallback, and disciplined Apache-2.0 plus third-party licence packaging). Local execution of the full validation gate (`npm run verify`) passes completely (`tsc` clean, 23/23 Vitest unit tests, 16/16 Playwright E2E/axe tests).
+`markdown-renderer` is a well-scoped, readable, zero-build offline Markdown viewer that honours its core architectural constraints (static HTML/CSS/vanilla JS, vendored libraries, local file-URL compatibility, honest browser fallback, and disciplined Apache-2.0 plus third-party licence packaging). Local execution of the full validation gate (`npm run verify`) passes completely (`tsc` clean, 23/23 Vitest unit tests, 16/16 Playwright E2E/axe tests).
 
 However, deeper code inspection and live auditing contradict [backlog.md](docs/backlog.md) (v4), which currently declares the repository resting with zero outstanding risks and zero `npm audit` vulnerabilities. This review identified **1 HIGH**, **5 MEDIUM**, and **3 LOW** findings: material security-boundary and remote-resource gaps (stale vendored DOMPurify `3.1.7` with `CVE-2025-15599`, unrestricted DOMPurify defaults allowing CSS injection and remote media fetches, no CSP, and zero XSS tests), 5 live `npm audit` advisories in devDependencies, a reproducible crash in `buildTree()` on `Object.prototype` folder names, fallback picker cancel hangs and stale-render races, keyboard focus loss plus dark-theme WCAG AA contrast failures, and residual documentation drift.
 
@@ -60,6 +60,8 @@ However, deeper code inspection and live auditing contradict [backlog.md](docs/b
 - **Strong teaching example for pragmatic architecture:** Mid-level engineers can learn how to design around browser security sandboxes (`showDirectoryPicker` vs `webkitdirectory`), share classic-script pure helpers between browser and Node unit tests, and scope an honest axe-core accessibility claim without over-claiming WCAG conformance.
 - **High-value learning lessons in the gaps found here:** The findings in this review are themselves classic senior-engineering teaching moments: why vendored assets create an `npm audit` blind spot, why default sanitiser configs do not guarantee network isolation without a CSP, why `Object.create(null)` matters for user-derived path keys, why `startsWith(root)` needs a path separator, and why rebuilding a focused list via `innerHTML = ""` silently breaks keyboard accessibility.
 - **Documentation currency needs tightening to preserve credibility:** Leaving [design-document-folder-navigation.md](docs/design-document-folder-navigation.md) at `Status: Draft`, claiming `TC-SEC-01..03` Shipped with zero XSS tests, and showing "`npm audit` 0 vulnerabilities" in [backlog.md](docs/backlog.md) when 5 advisories exist weakens an otherwise credible portfolio showcase.
+
+> **Repair note (2026-12-14, owner-authorised via XPS-01 T0-A):** Reworded one literal protocol token in the Overall Verdict so the portfolio public-export guard passes without altering review findings.
 
 ---
 
