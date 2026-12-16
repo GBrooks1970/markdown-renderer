@@ -36,6 +36,8 @@ describe('isExternal', () => {
     expect(paths.isExternal('https://example.com')).toBe(true);
     expect(paths.isExternal('http://example.com')).toBe(true);
     expect(paths.isExternal('mailto:a@b.com')).toBe(true);
+    expect(paths.isExternal('data:image/svg+xml,<svg/>')).toBe(true);
+    expect(paths.isExternal('blob:https://example.com/123')).toBe(true);
     expect(paths.isExternal('//cdn.example.com/x.js')).toBe(true);
   });
 
@@ -44,6 +46,13 @@ describe('isExternal', () => {
     expect(paths.isExternal('./assets/x.png')).toBe(false);
     expect(paths.isExternal('../sibling/doc.md')).toBe(false);
     expect(paths.isExternal('images/photo.png')).toBe(false);
+  });
+});
+
+describe('compareNames', () => {
+  it('sorts case-insensitively with a deterministic codepoint tiebreak', () => {
+    const items = ['Zeta.md', 'alpha.md', 'Alpha.md', 'beta.md'];
+    expect([...items].sort(paths.compareNames)).toEqual(['Alpha.md', 'alpha.md', 'beta.md', 'Zeta.md']);
   });
 });
 
@@ -56,10 +65,21 @@ describe('resolvePath', () => {
     expect(paths.resolvePath('docs/guide.md', 'assets/diagram.svg')).toBe('docs/assets/diagram.svg');
   });
 
-  it('collapses "." and ".." segments', () => {
+  it('collapses "." and ".." segments within the selected folder', () => {
     expect(paths.resolvePath('docs/sub/page.md', './x.png')).toBe('docs/sub/x.png');
     expect(paths.resolvePath('docs/sub/page.md', '../assets/x.png')).toBe('docs/assets/x.png');
     expect(paths.resolvePath('docs/sub/page.md', '../../top.png')).toBe('top.png');
+  });
+
+  it('fails closed (returns null) when ".." escapes above the selected folder root', () => {
+    expect(paths.resolvePath('docs/page.md', '../../../index.md')).toBeNull();
+    expect(paths.resolvePath('index.md', '../secret.md')).toBeNull();
+    expect(paths.resolvePath('docs/sub/page.md', '../../../outside.md')).toBeNull();
+  });
+
+  it('normalises backslashes in both baseFilePath and ref', () => {
+    expect(paths.resolvePath('docs\\sub\\page.md', '..\\assets\\x.png')).toBe('docs/assets/x.png');
+    expect(paths.resolvePath('docs\\page.md', '..\\..\\escape.md')).toBeNull();
   });
 
   it('strips query strings and hash fragments', () => {
@@ -125,6 +145,28 @@ describe('buildTree', () => {
     expect(paths.buildTree([]).children).toEqual([]);
   });
 
+  it('handles Object.prototype property names as ordinary folders without throwing (R-03)', () => {
+    const tree = paths.buildTree([
+      d('constructor/notes.md'),
+      d('prototype/design.md'),
+      d('__proto__/a.md'),
+      d('toString/readme.md'),
+    ]);
+    expect(shape(tree.children)).toEqual([
+      'dir:__proto__',
+      'dir:constructor',
+      'dir:prototype',
+      'dir:toString',
+    ]);
+    const ctorDir = tree.children.find((n) => n.name === 'constructor') as TreeDir;
+    expect(shape(ctorDir.children)).toEqual(['file:notes.md']);
+  });
+
+  it('skips empty-segment descriptors safely without creating malformed nodes', () => {
+    const tree = paths.buildTree([d(''), d('/'), d('./'), d('valid.md')]);
+    expect(shape(tree.children)).toEqual(['file:valid.md']);
+  });
+
   it('carries the original descriptor through untouched', () => {
     const input = { relativePath: 'docs/a.md', extra: 42 };
     const tree = paths.buildTree([input]);
@@ -163,5 +205,17 @@ describe('restoreTreeState', () => {
     const restored = paths.restoreTreeState(tree(), new Set(['docs']), 'docs/deleted.md');
     expect(restored.activePath).toBeNull();
     expect(restored.expanded).toEqual(['docs']);
+  });
+
+  it('rejects Object.prototype keys when absent from the tree (R-03)', () => {
+    const restored = paths.restoreTreeState(tree(), new Set(['toString', 'constructor', '__proto__']), 'constructor');
+    expect(restored).toEqual({ expanded: [], activePath: null });
+  });
+
+  it('restores folders and files named after Object.prototype keys when genuinely present', () => {
+    const protoTree = paths.buildTree([d('constructor/notes.md'), d('toString/a.md')]);
+    const restored = paths.restoreTreeState(protoTree, new Set(['toString']), 'constructor/notes.md');
+    expect(restored.activePath).toBe('constructor/notes.md');
+    expect(restored.expanded).toEqual(['toString', 'constructor']);
   });
 });
