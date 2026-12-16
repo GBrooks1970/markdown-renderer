@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
   <title>Markdown Renderer</title>
 
   <!-- Vendored libraries (loaded as classic scripts so the page also works from file://) -->
@@ -15,7 +17,7 @@
     <h1 class="topbar__title">Markdown Renderer</h1>
     <div class="topbar__actions">
       <button id="choose-folder" type="button" class="btn btn--primary">Choose folder…</button>
-      <button id="theme-toggle"  type="button" class="btn" aria-label="Toggle light/dark theme">🌓</button>
+      <button id="theme-toggle"  type="button" class="btn" aria-label="Toggle light/dark theme" aria-pressed="false">🌓</button>
     </div>
   </header>
 
@@ -37,7 +39,7 @@
                placeholder="Filter files…" autocomplete="off" disabled>
       </label>
 
-      <p id="sidebar-status" class="sidebar__status">Choose a folder to list its markdown files.</p>
+      <p id="sidebar-status" class="sidebar__status" role="status" aria-live="polite">Choose a folder to list its markdown files.</p>
       <ul id="file-list" class="file-list" aria-label="Markdown file list"></ul>
     </aside>
 
@@ -52,8 +54,7 @@
   </main>
 
   <!-- Hidden fallback picker for browsers without the File System Access API -->
-  <input id="fallback-input" type="file" webkitdirectory multiple hidden
-         accept=".md,.markdown,text/markdown">
+  <input id="fallback-input" type="file" webkitdirectory multiple hidden>
 
   <script src="vendor/marked.min.js"></script>
   <script src="vendor/purify.min.js"></script>

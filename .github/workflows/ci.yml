@@ -1,11 +1,11 @@
-# CI gate: every PR and push to main must pass `npm run verify`
-# (typecheck + Vitest unit tests + Playwright E2E).
-#
-# The shipped page is build-free and dependency-free at runtime
-# (docs/design-document.md, DR-MR-02/DR-MR-04); everything installed
-# here is dev-only test tooling. The E2E suite drives the
-# `webkitdirectory` fallback because the native folder picker cannot
-# be automated (design doc §8), so Chromium alone is sufficient.
+# CI gate + gated GitHub Pages deployment (MR-MAINT-01, Decision D-MR-4):
+# - Every PR and push to main runs `verify (Node 24)` (`npm audit --audit-level=moderate`
+#   plus `npm run verify`: typecheck + checkJs + Vitest + Playwright functional,
+#   security and accessibility specs).
+# - `build-pages` depends on `verify` and validates `_site/` staging on every PR
+#   without deploying.
+# - `deploy-pages` deploys to GitHub Pages only after `build-pages` succeeds on
+#   `main` or manual `workflow_dispatch`.
 name: CI
 
 on:
@@ -20,22 +20,30 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
     name: verify (Node 24)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - name: Set up Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
@@ -44,9 +52,75 @@ jobs:
         run: npm run verify
 
       - name: Upload Playwright report on failure
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-report-${{ github.run_id }}-${{ github.run_attempt }}
           path: playwright-report/
           retention-days: 14
+
+  build-pages:
+    name: build-pages
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Stage and verify runtime files
+        run: |
+          mkdir -p _site/src _site/vendor
+          cp index.html styles.css app.js LICENSE THIRD_PARTY_NOTICES.md _site/
+          cp src/paths.js _site/src/
+          cp vendor/marked.min.js vendor/purify.min.js vendor/highlight.min.js \
+             vendor/highlight-github.min.css vendor/highlight-github-dark.min.css _site/vendor/
+          cp -r vendor/licenses _site/vendor/
+          cp -r sample-docs _site/
+
+          # Verify required runtime and legal notices exist; exclude dev-only declarations and notes.
+          test -f _site/index.html
+          test -f _site/styles.css
+          test -f _site/app.js
+          test -f _site/LICENSE
+          test -f _site/THIRD_PARTY_NOTICES.md
+          test -f _site/src/paths.js
+          test -f _site/vendor/marked.min.js
+          test -f _site/vendor/purify.min.js
+          test -f _site/vendor/highlight.min.js
+          test -d _site/vendor/licenses
+          test -d _site/sample-docs
+          test ! -e _site/src/paths.d.ts
+          test ! -e _site/vendor/vendored-libraries.md
+          grep -Fq 'Content-Security-Policy' _site/index.html
+
+      - name: Upload Pages artifact
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy-pages:
+    name: deploy-pages
+    needs: build-pages
+    if: >-
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch') &&
+      needs.build-pages.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

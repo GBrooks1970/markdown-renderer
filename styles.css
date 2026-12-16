@@ -8,6 +8,7 @@
   --text:          #1f2328;
   --text-muted:    #656d76;
   --accent:        #0969da;
+  --btn-primary-bg:#0969da;
   --accent-contrast:#ffffff;
   --active-bg:     #ddf4ff;
   --code-bg:       #f6f8fa;
@@ -23,6 +24,7 @@ html[data-theme="dark"] {
   --text:          #e6edf3;
   --text-muted:    #8b949e;
   --accent:        #2f81f7;
+  --btn-primary-bg:#1f6feb;
   --accent-contrast:#ffffff;
   --active-bg:     #16324f;
   --code-bg:       #161b22;
@@ -70,7 +72,7 @@ body {
 .btn:hover { border-color: var(--accent); }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn:disabled:hover { border-color: var(--border); }
-.btn--primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+.btn--primary { background: var(--btn-primary-bg); color: var(--accent-contrast); border-color: var(--btn-primary-bg); }
 .btn--icon { padding: .35rem .55rem; flex: 0 0 auto; line-height: 1; }
 
 /* ---- Layout ---- */
@@ -156,6 +158,7 @@ body {
 }
 .tree-dir > summary::-webkit-details-marker { display: none; }
 .tree-dir > summary:hover { background: var(--active-bg); }
+.tree-dir > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tree-dir > summary::before {
   content: "\25B8";          /* ▸ */
   font-size: .7rem;
@@ -176,8 +179,9 @@ body {
   flex: 1 1 auto;
   overflow-y: auto;        /* document scrolls independently of sidebar */
   padding: 2rem clamp(1rem, 5vw, 4rem);
-  outline: none;
 }
+.content:focus:not(:focus-visible) { outline: none; }
+.content:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .placeholder { color: var(--text-muted); max-width: 40ch; margin: 10vh auto 0; text-align: center; }
 
 /* ---- Inline status / error blocks ---- */
@@ -213,15 +217,25 @@ body {
   border: 1px solid var(--border);
 }
 .markdown-body pre code { background: none; padding: 0; }
-/* MR-09 accessibility fix: the vendored github-light hljs theme paints this token
-   group #d73a49, which is 4.29:1 against --code-bg (#f6f8fa) — below the WCAG AA
-   4.5:1 minimum (axe color-contrast). Overridden here (vendor files stay pristine)
-   with GitHub's darker red, ~6.3:1 on the same background. Light theme only: the
-   dark hljs sheet uses different colours. */
+/* MR-09 & MR-MAINT-01 accessibility fixes: override low-contrast vendored
+   highlight.js tokens here so vendor stylesheets stay byte-identical to upstream.
+   Light theme (--code-bg #f6f8fa):
+     - keyword group: #d73a49 (4.30:1) -> #b31d28 (6.32:1)
+     - built_in/symbol: #e36209 (3.28:1) -> #953800 (6.94:1)
+     - name/quote/selector-tag/selector-pseudo: #22863a (4.35:1) -> #116329 (6.94:1)
+   Dark theme (--code-bg #161b22):
+     - section: #1f6feb (3.73:1) -> #58a6ff (6.85:1) */
 [data-theme="light"] .hljs-doctag, [data-theme="light"] .hljs-keyword,
 [data-theme="light"] .hljs-meta .hljs-keyword, [data-theme="light"] .hljs-template-tag,
 [data-theme="light"] .hljs-template-variable, [data-theme="light"] .hljs-type,
 [data-theme="light"] .hljs-variable.language_ { color: #b31d28; }
+[data-theme="light"] .hljs-built_in,
+[data-theme="light"] .hljs-symbol { color: #953800; }
+[data-theme="light"] .hljs-name,
+[data-theme="light"] .hljs-quote,
+[data-theme="light"] .hljs-selector-tag,
+[data-theme="light"] .hljs-selector-pseudo { color: #116329; }
+[data-theme="dark"] .hljs-section { color: #58a6ff; }
 .markdown-body blockquote { color: var(--text-muted); border-left: 4px solid var(--border); padding-left: 1em; }
 .markdown-body table { border-collapse: collapse; margin: 0 0 1em; display: block; overflow-x: auto; }
 .markdown-body th, .markdown-body td { border: 1px solid var(--border); padding: .4em .7em; }

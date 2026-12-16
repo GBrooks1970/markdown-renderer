@@ -3,9 +3,9 @@
  * Modules (IIFE-scoped, no build step):
  *   FolderAccess  — acquire a directory via File System Access API or <input webkitdirectory> fallback
  *   Enumeration   — collect + sort markdown descriptors; expose a lazy folder index for any file
- *   Render        — markdown -> sanitised HTML -> syntax highlight
+ *   Render        — markdown -> sanitised HTML -> syntax highlight (race-safe with sequence guard)
  *   Resolve       — relative images (same-folder blob URLs) + internal .md link navigation
- *   UI            — wire DOM, sidebar tree + filter, refresh, theme
+ *   UI            — wire DOM, sidebar tree + filter, focus preservation, refresh, theme
  *
  * See docs/design-document.md (FR-1..FR-8, DR-MR-01..07) and
  * docs/design-document-folder-navigation.md (FR-9..FR-11, DR-MR-08..11).
@@ -16,21 +16,65 @@
   // Pure path/URL helpers, published as a global by src/paths.js (unit-tested there).
   const Paths = window.MarkdownRendererPaths;
 
+  // Explicit DOMPurify allow/forbid policy (DR-MR-03, MR-MAINT-01 R-01):
+  // - HTML profile only (excludes SVG/MathML elements like <svg><image href=...>;
+  //   local .svg images still render via <img src="blob:..."> in Resolve.apply).
+  // - Forbids <style>, media/embed/form tags and inline style/srcset/poster/formaction
+  //   attributes to prevent CSS injection, outbound fetches and form spoofing.
+  const SANITISE_CONFIG = {
+    USE_PROFILES: { html: true },
+    FORBID_TAGS: [
+      "style",
+      "audio",
+      "video",
+      "source",
+      "picture",
+      "iframe",
+      "object",
+      "embed",
+      "form",
+      "textarea",
+      "select",
+      "button",
+    ],
+    FORBID_ATTR: ["style", "srcset", "poster", "formaction"],
+  };
+
   // ---------------------------------------------------------------------------
   // FolderAccess
   // ---------------------------------------------------------------------------
   const FolderAccess = (() => {
     const supportsFsApi = typeof window.showDirectoryPicker === "function";
+    let cancelPending = null;
 
     async function pickViaInput() {
       const input = document.getElementById("fallback-input");
+      if (cancelPending) {
+        cancelPending();
+      }
       return new Promise((resolve) => {
-        input.value = "";
-        const onChange = () => {
+        let settled = false;
+        const finish = (result) => {
+          if (settled) return;
+          settled = true;
           input.removeEventListener("change", onChange);
-          resolve(input.files && input.files.length ? input.files : null);
+          input.removeEventListener("cancel", onCancel);
+          if (cancelPending === abort) cancelPending = null;
+          resolve(result);
         };
+        const onChange = () => {
+          finish(input.files && input.files.length ? input.files : null);
+        };
+        const onCancel = () => {
+          finish(null);
+        };
+        const abort = () => {
+          finish(null);
+        };
+        cancelPending = abort;
+        input.value = "";
         input.addEventListener("change", onChange);
+        input.addEventListener("cancel", onCancel);
         input.click();
       });
     }
@@ -48,7 +92,7 @@
       }
       const fileList = await pickViaInput();
       if (!fileList) return null;
-      const first = fileList[0].webkitRelativePath || fileList[0].name;
+      const first = (fileList[0].webkitRelativePath || fileList[0].name).replace(/\\/g, "/");
       const label = first.split("/")[0] || "(selected folder)";
       return { kind: "input", fileList, label };
     }
@@ -64,7 +108,11 @@
       return {
         relativePath,
         name: relativePath.split("/").pop(),
-        async readText() { return (await readBlob()).text(); },
+        async readText() {
+          const blob = await readBlob();
+          if (!blob) throw new Error("File not found: " + relativePath);
+          return blob.text();
+        },
         readBlob,
       };
     }
@@ -105,7 +153,7 @@
       } else {
         const fileMap = new Map(); // resolvedPath -> File
         for (const file of source.fileList) {
-          const raw = file.webkitRelativePath || file.name;
+          const raw = (file.webkitRelativePath || file.name).replace(/\\/g, "/");
           // webkitRelativePath is prefixed with the picked folder's own name;
           // strip it so both backends yield the same folder-relative paths
           // (the fsapi walk starts inside the picked folder).
@@ -123,7 +171,7 @@
       // descriptor(path): a renderable descriptor for any file path in the folder.
       index.descriptor = (path) => makeDescriptor(path, () => index.readBlob(path));
 
-      markdown.sort((a, b) => a.relativePath.localeCompare(b.relativePath));
+      markdown.sort((a, b) => Paths.compareNames(a.relativePath, b.relativePath));
       return { markdown, index };
     }
 
@@ -139,13 +187,16 @@
     // Rewrite images (-> blob URLs) and links (internal .md -> navigate) on an
     // INERT fragment (template.content) before it is inserted, so nothing is
     // fetched from a relative URL. Returns object URLs created (to revoke later).
-    async function apply(fragment, currentPath, index, onNavigate) {
+    async function apply(fragment, currentPath, index, onNavigate, onNotice) {
       const created = [];
 
       for (const img of fragment.querySelectorAll("img")) {
-        const src = img.getAttribute("src") || "";
+        img.removeAttribute("srcset");
+        const src = (img.getAttribute("src") || "").trim();
         if (!src || isExternal(src)) {
-          if (src && !/^(blob|data):/i.test(src)) img.removeAttribute("src"); // never fetch remote
+          // Decision D-MR-2: strip all external/scheme img[src] from untrusted
+          // Markdown (including http:, https:, //, data:, and raw blob:).
+          img.removeAttribute("src");
           continue;
         }
         const target = resolvePath(currentPath, src);
@@ -161,14 +212,27 @@
       }
 
       for (const a of fragment.querySelectorAll("a[href]")) {
-        const href = a.getAttribute("href");
-        if (href.startsWith("#")) continue;            // in-page anchor
+        const href = (a.getAttribute("href") || "").trim();
+        if (!href || href.startsWith("#")) continue;            // in-page anchor
         if (isExternal(href)) { a.target = "_blank"; a.rel = "noopener noreferrer"; continue; }
         const target = resolvePath(currentPath, href);
         if (target && isMarkdownPath(target)) {
           a.addEventListener("click", (e) => {
             e.preventDefault();
-            onNavigate(index.descriptor(target));
+            onNavigate(target);
+          });
+        } else {
+          // Non-markdown relative link or out-of-root path: never navigate away from index.html.
+          a.addEventListener("click", (e) => {
+            e.preventDefault();
+            if (onNotice) {
+              onNotice(
+                target
+                  ? "Cannot open non-markdown file in viewer: " + target
+                  : "Blocked link outside the selected folder: " + href,
+                true
+              );
+            }
           });
         }
       }
@@ -183,30 +247,54 @@
   // ---------------------------------------------------------------------------
   const Render = (() => {
     let liveUrls = []; // object URLs for the currently-displayed document
+    let renderSeq = 0;
 
-    function revoke() { liveUrls.forEach(URL.revokeObjectURL); liveUrls = []; }
+    function revoke() {
+      renderSeq += 1;
+      liveUrls.forEach(URL.revokeObjectURL);
+      liveUrls = [];
+    }
 
     async function render(descriptor, container, ctx) {
-      revoke();
+      const seq = ++renderSeq;
       let text;
       try {
         text = await descriptor.readText();
       } catch (err) {
+        if (seq !== renderSeq) return;
+        liveUrls.forEach(URL.revokeObjectURL);
+        liveUrls = [];
         container.innerHTML = "";
         container.appendChild(notice("Could not read file: " + descriptor.relativePath, true));
         return;
       }
+      if (seq !== renderSeq) return;
 
       const dirty = window.marked.parse(text);
-      const clean = window.DOMPurify.sanitize(dirty);
+      const clean = window.DOMPurify.sanitize(dirty, SANITISE_CONFIG);
 
       // Inert template: images in template.content do not load until inserted.
       const tpl = document.createElement("template");
       tpl.innerHTML = clean;
 
       tpl.content.querySelectorAll("pre code").forEach((el) => window.hljs.highlightElement(el));
-      liveUrls = await Resolve.apply(tpl.content, descriptor.relativePath, ctx.index, ctx.onNavigate);
+      const created = await Resolve.apply(
+        tpl.content,
+        descriptor.relativePath,
+        ctx.index,
+        ctx.onNavigate,
+        ctx.onNotice
+      );
 
+      if (seq !== renderSeq) {
+        // Stale render superseded while awaiting async resource resolution:
+        // revoke freshly minted blob URLs immediately and do not touch container.
+        created.forEach(URL.revokeObjectURL);
+        return;
+      }
+
+      liveUrls.forEach(URL.revokeObjectURL);
+      liveUrls = created;
       container.innerHTML = "";
       container.appendChild(tpl.content);
       container.scrollTop = 0; // FR-3: reset scroll on new document
@@ -242,8 +330,23 @@
     // expanded (Set of folder paths) is the single source of truth for
     // drilldown state; <details> toggle events write it, renders read it.
     let state = { source: null, descriptors: [], index: null, activePath: null, expanded: new Set() };
+    let sidebarRendered = false;
+    let lastSidebarTerm = null;
 
-    function setStatus(msg) { els.status.textContent = msg; els.status.style.display = msg ? "" : "none"; }
+    function setStatus(msg) {
+      els.status.textContent = msg;
+      els.status.hidden = !msg;
+    }
+
+    function showInlineNotice(message, isError) {
+      const existing = els.content.querySelector(".notice--inline");
+      if (existing) existing.remove();
+      const banner = notice(message, isError);
+      banner.classList.add("notice--inline");
+      banner.setAttribute("role", "alert");
+      els.content.prepend(banner);
+      els.content.scrollTop = 0;
+    }
 
     function setPathDisplay(source) {
       els.path.value = source.label + (source.kind === "input" ? "  (fallback picker)" : "");
@@ -257,8 +360,11 @@
       // design (docs/design-document-folder-navigation.md).
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "file-list__item" + (descriptor.relativePath === state.activePath ? " is-active" : "");
+      const isActive = descriptor.relativePath === state.activePath;
+      btn.className = "file-list__item" + (isActive ? " is-active" : "");
+      btn.dataset.path = descriptor.relativePath;
       btn.title = descriptor.relativePath;
+      if (isActive) btn.setAttribute("aria-current", "page");
 
       const name = document.createElement("span");
       name.textContent = descriptor.name;
@@ -306,9 +412,66 @@
       return li;
     }
 
+    function captureSidebarFocus() {
+      const activeEl = document.activeElement;
+      if (!activeEl || !els.list.contains(activeEl)) return null;
+      if (activeEl.classList.contains("file-list__item") && activeEl.dataset.path) {
+        return { kind: "file", path: activeEl.dataset.path };
+      }
+      if (activeEl.tagName === "SUMMARY" && activeEl.parentElement && activeEl.parentElement.dataset.path) {
+        return { kind: "dir", path: activeEl.parentElement.dataset.path };
+      }
+      return null;
+    }
+
+    function restoreSidebarFocus(target) {
+      if (!target) return;
+      if (target.kind === "file") {
+        for (const btn of els.list.querySelectorAll(".file-list__item")) {
+          if (btn.dataset.path === target.path) {
+            btn.focus({ preventScroll: true });
+            return;
+          }
+        }
+      } else if (target.kind === "dir") {
+        for (const details of els.list.querySelectorAll("details.tree-dir")) {
+          if (details.dataset.path === target.path) {
+            const summary = details.querySelector(":scope > summary");
+            if (summary) summary.focus({ preventScroll: true });
+            return;
+          }
+        }
+      }
+    }
+
+    // Update active highlighting, aria-current, and ancestor disclosure in-place
+    // so keyboard focus stays on the activated file row without rebuilding DOM.
+    function syncActiveState() {
+      for (const details of els.list.querySelectorAll("details.tree-dir")) {
+        if (state.expanded.has(details.dataset.path) && !details.open) {
+          details.open = true;
+        }
+      }
+      let activeBtn = null;
+      for (const btn of els.list.querySelectorAll(".file-list__item")) {
+        const isActive = btn.dataset.path === state.activePath;
+        btn.classList.toggle("is-active", isActive);
+        if (isActive) {
+          btn.setAttribute("aria-current", "page");
+          activeBtn = btn;
+        } else {
+          btn.removeAttribute("aria-current");
+        }
+      }
+      if (activeBtn) activeBtn.scrollIntoView({ block: "nearest" });
+    }
+
     function renderSidebar() {
+      const focusedBefore = captureSidebarFocus();
       const term = els.filter.value.trim().toLowerCase();
       els.list.innerHTML = "";
+      sidebarRendered = true;
+      lastSidebarTerm = term;
 
       if (!state.descriptors.length) {
         if (state.source) setStatus("No markdown files found in this folder.");
@@ -327,8 +490,24 @@
         for (const child of root.children) els.list.appendChild(treeNode(child));
       }
 
+      restoreSidebarFocus(focusedBefore);
       const active = els.list.querySelector(".is-active");
       if (active) active.scrollIntoView({ block: "nearest" });
+    }
+
+    async function navigateTo(targetPath) {
+      const existing = state.descriptors.find((d) => d.relativePath === targetPath);
+      if (existing) {
+        await open(existing);
+        return;
+      }
+      const blob = state.index ? await state.index.readBlob(targetPath) : null;
+      if (blob) {
+        await open(state.index.descriptor(targetPath));
+        return;
+      }
+      // Missing internal .md link: report clearly without corrupting activePath or tree state.
+      showInlineNotice("Linked markdown file not found: " + targetPath, true);
     }
 
     async function open(descriptor) {
@@ -336,10 +515,18 @@
       // FR-11: reveal the active file — expand its ancestors (matters when it
       // was reached via an internal link into a collapsed folder).
       for (const ancestor of Paths.ancestorsOf(descriptor.relativePath)) state.expanded.add(ancestor);
-      renderSidebar();
+
+      const currentTerm = els.filter.value.trim().toLowerCase();
+      if (sidebarRendered && lastSidebarTerm === currentTerm && els.list.childElementCount > 0) {
+        syncActiveState();
+      } else {
+        renderSidebar();
+      }
+
       await Render.render(descriptor, els.content, {
         index: state.index,
-        onNavigate: open,           // internal-link navigation re-enters here
+        onNavigate: navigateTo,
+        onNotice: showInlineNotice,
       });
     }
 
@@ -370,6 +557,7 @@
         activePath: restored.activePath,
         expanded: new Set(restored.expanded),
       };
+      sidebarRendered = false;
       els.filter.disabled = markdown.length === 0;
       els.refresh.disabled = false;
       renderSidebar();
@@ -378,7 +566,11 @@
       // clearly that it has gone; stale object URLs are revoked either way.
       if (restored.activePath) {
         const active = markdown.find((d) => d.relativePath === restored.activePath);
-        await Render.render(active, els.content, { index, onNavigate: open });
+        await Render.render(active, els.content, {
+          index,
+          onNavigate: navigateTo,
+          onNotice: showInlineNotice,
+        });
       } else if (prevActive) {
         Render.revoke();
         els.content.innerHTML = "";
@@ -398,6 +590,7 @@
     async function refreshFolder() {
       if (!state.source) return;
 
+      const prevStatus = els.status.textContent;
       let next = state.source;
       if (next.kind === "fsapi") {
         try {
@@ -414,7 +607,10 @@
         setStatus("This browser's picker takes a one-time snapshot — choose the folder again to refresh it.");
         next = await FolderAccess.selectFolder();
       }
-      if (!next) return;            // cancelled — current state stays untouched
+      if (!next) {
+        setStatus(prevStatus);
+        return;                     // cancelled — current state and status stay untouched
+      }
 
       await adoptSource(next, state);
     }
@@ -422,6 +618,7 @@
     function toggleTheme() {
       const dark = document.documentElement.getAttribute("data-theme") !== "dark";
       document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      els.theme.setAttribute("aria-pressed", dark ? "true" : "false");
       els.hljsLight.disabled = dark;
       els.hljsDark.disabled = !dark;
     }
