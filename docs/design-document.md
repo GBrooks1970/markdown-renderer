@@ -1,9 +1,9 @@
 # Markdown Renderer — Design Document
 
-**Version:** v0.4
-**Date:** 2026-07-20T00:00:00Z
+**Version:** v0.5
+**Date:** 2026-12-16T00:00:00Z
 **Author:** Gary Brooks
-**Reviewer:** AI assistant (CLAUDE Opus 4.8)
+**Reviewer:** AI assistant (CLAUDE Opus 4.8; security & currency review Antigravity Gemini 4)
 **Status:** Implemented
 
 ---
@@ -190,7 +190,7 @@ Markdown is plain text by design; viewing it *formatted* needs a parser plus a h
   - When it displays / the link is clicked
   - Then the image renders from a same-folder `blob:` URL, and the link loads the target file into the pane.
   - And remote/absolute `src` values are not injected; external links open in a new tab.
-- **Security Constraint:** `blob:` URLs are not sanitiser-permitted content — they never pass through `DOMPurify.sanitize()` at all. The rendered HTML is sanitised first (`app.js` line 201), *then* parsed into an inert `<template>` fragment (nothing in it loads), and only afterwards does `Resolve.apply` (`app.js` lines 145-161) directly set `img.src` via the DOM property (not an HTML string) to an object URL created from a same-folder file read through the picked-folder handle. Because the assignment never re-enters HTML parsing, no sanitiser allow-list for `blob:` is required or configured (DR-MR-05).
+- **Security Constraint:** `blob:` URLs are not sanitiser-permitted content — they never pass through `DOMPurify.sanitize()` from untrusted Markdown. The rendered HTML is sanitised first (`app.js`) with an explicit `SANITISE_CONFIG` (`USE_PROFILES: { html: true }`, forbidding `<style>`, media/embed/form tags and `style`/`srcset`/`poster`/`formaction` attributes), *then* parsed into an inert `<template>` fragment (nothing in it loads), and then `Resolve.apply()` strips any `srcset` and any external or scheme `img[src]` (including `http:`, `https:`, `//`, `data:` and attacker-supplied `blob:`) before directly setting `img.src` via the DOM property to a freshly minted same-folder `blob:` URL (`URL.createObjectURL(blob)`). Defence-in-depth is enforced in `index.html` via `<meta http-equiv="Content-Security-Policy">` (`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';`) (DR-MR-03, DR-MR-05, `MR-MAINT-01` Decision `D-MR-2`).
 - **Priority:** Should Have
 
 ### Non-Functional Requirements
@@ -205,24 +205,24 @@ Markdown is plain text by design; viewing it *formatted* needs a parser plus a h
 - No uncaught errors on empty folders, folders with no markdown, or unreadable files; each shows a clear in-page message.
 
 **NFR-4: Security**
-- All rendered HTML is sanitised with DOMPurify (DR-MR-03). No `eval`, no remote script loading. Vendored libraries pinned by version.
+- All rendered HTML is sanitised with DOMPurify using explicit `SANITISE_CONFIG` (DR-MR-03), protected by a strict `<meta http-equiv="Content-Security-Policy">` in `index.html` (`script-src 'self'`, `style-src 'self'`, `img-src 'self' blob:;`, `connect-src 'none'`). No `eval`, no inline styles, no remote script or media loading. Vendored libraries are pinned by version and SHA-256 digest in `vendor/vendored-libraries.md`.
 
 **NFR-5: Maintainability**
 - Vanilla JS split into clear modules (selection, enumeration, rendering, UI). Decisions recorded with DR-MR-* identifiers. No framework lock-in.
 
 ### Requirements Traceability Matrix
 
-| Requirement ID | Design Component | Test Case(s) | Status |
-|----------------|------------------|--------------|--------|
-| FR-1 | Folder Access Module | TC-SEL-01..03 | Shipped |
-| FR-2 | Enumeration Module | TC-ENU-01..03 | Shipped |
-| FR-3 | Render Module | TC-REN-01..04 | Shipped |
-| FR-4 | Layout / CSS | TC-UI-01 | Shipped |
-| FR-5 | Sidebar UI | TC-UI-02 | Shipped |
-| FR-6 | Render Module (highlight) | TC-REN-05 | Shipped |
-| FR-7 | Folder Access Module (fallback) | TC-SEL-04 | Shipped |
-| FR-8 | Resource Resolution Module | TC-RES-01..04 | Shipped |
-| NFR-4 | Render Module (sanitise) | TC-SEC-01..03 | Shipped |
+| Requirement ID | Design Component | Test Case(s) / Automated Spec | Status |
+|---|---|---|---|
+| FR-1 | Folder Access Module | `TC-SEL-01..03` (`e2e/renderer.spec.ts`, `e2e/fixture.ts`) | Shipped |
+| FR-2 | Enumeration Module | `TC-ENU-01..03` (`spec/paths.spec.ts`, `e2e/renderer.spec.ts`) | Shipped |
+| FR-3 | Render Module | `TC-REN-01..04` (`e2e/renderer.spec.ts`) | Shipped |
+| FR-4 | Layout / CSS | `TC-UI-01` (`e2e/renderer.spec.ts`, `e2e/accessibility.spec.ts`) | Shipped |
+| FR-5 | Sidebar UI | `TC-UI-02` (`e2e/renderer.spec.ts`, `e2e/accessibility.spec.ts`) | Shipped |
+| FR-6 | Render Module (highlight) | `TC-REN-05` (`e2e/renderer.spec.ts`, `e2e/accessibility.spec.ts` `S3`/`S5`/`S6`) | Shipped |
+| FR-7 | Folder Access Module (fallback) | `TC-SEL-04` (`e2e/fixture.ts`, `e2e/renderer.spec.ts`, `e2e/security.spec.ts` `file://`) | Shipped |
+| FR-8 | Resource Resolution Module | `TC-RES-01..04` (`spec/paths.spec.ts`, `e2e/renderer.spec.ts`, `e2e/security.spec.ts`) | Shipped |
+| NFR-4 | Render Module (sanitise + CSP) | `TC-SEC-01..03` (`e2e/security.spec.ts`, `spec/dev-server.spec.ts`) | Shipped |
 
 ---
 
@@ -283,11 +283,11 @@ A single page hosts two panes. `app.js` orchestrates three logical modules. The 
 |-------|-----------|---------|---------------|
 | Markup/Layout | HTML5 + CSS3 | — | Native, zero-build |
 | Logic | Vanilla JavaScript (ES2020) | — | No framework needed; inspectable (DR-MR-04) |
-| Markdown parse | marked | pinned (latest stable at build) | Fast, small, widely used |
-| Unit/Integration tests | Vitest (node env, no jsdom — the tested `src/paths.js` helpers are pure, no DOM) | ^4.1 | Portfolio convention (hand-baked); dev-only (DR-MR-06) |
-| E2E tests | Playwright | ^1.61 | Portfolio convention (calculator/magento); drives `webkitdirectory` fallback |
-| Sanitisation | DOMPurify | pinned | Industry-standard XSS sanitiser (DR-MR-03) |
-| Syntax highlight | highlight.js | pinned | De-facto code highlighter |
+| Markdown parse | marked | pinned (see `vendor/vendored-libraries.md`) | Fast, small, widely used |
+| Unit/Integration tests | Vitest (node env, no jsdom — the tested `src/paths.js` and `scripts/dev-server.mjs` helpers need no DOM) | ^4.1 | Portfolio convention (hand-baked); dev-only (DR-MR-06) |
+| E2E & A11y tests | Playwright + `@axe-core/playwright` | ^1.66 / ^4.14 | Portfolio convention (calculator/magento); drives `webkitdirectory` fallback, security assertions and WCAG A+AA scans |
+| Sanitisation | DOMPurify | pinned (3.5.1, see `vendor/vendored-libraries.md`) | Industry-standard XSS sanitiser with strict `SANITISE_CONFIG` (DR-MR-03) |
+| Syntax highlight | highlight.js | pinned (11.12.0, see `vendor/vendored-libraries.md`) | De-facto code highlighter |
 | Hosting of libs | Local `vendor/` | — | Offline, reproducible (DR-MR-02) |
 
 ### Design Principles Applied
@@ -704,9 +704,9 @@ _None open — both prior technical questions are resolved below._
 - **Impact on Design:** Fixes DR-MR-05; adds FR-8, the Resource Resolution Module (§5.4), and Phase 3 Task 1; moved into scope (§1).
 
 **Q4: Which test frameworks should the implementation adopt?**
-- **Answer:** Vitest (unit/integration, jsdom) + Playwright (E2E via the `webkitdirectory` fallback), dev-only.
+- **Answer:** Vitest (unit/integration — originally proposed with `jsdom`, delivered in pure Node environment without `jsdom` once DOM-free helpers were extracted under DR-MR-07) + Playwright (E2E via the `webkitdirectory` fallback, extended with `@axe-core/playwright` under `MR-09`), dev-only.
 - **Resolved By:** Gary Brooks
-- **Resolved Date:** 2026-06-15
+- **Resolved Date:** 2026-06-15 (Node-env refinement recorded 2026-07-20 / 2026-12-16)
 - **Impact on Design:** Fixes DR-MR-06; sets §8 tooling. Matches `hand-baked-screenplay-pattern` (Vitest) and `calculator`/`magento` (Playwright); shipped artefact stays build-free.
 
 ---
@@ -732,7 +732,12 @@ _None open — both prior technical questions are resolved below._
 ### Appendix C: Related Documents
 
 - Project README: `readme.md`
-- (Future) Implementation log, code review — to be created during implementation.
+- Folder Tree Navigation & Refresh Design: `docs/design-document-folder-navigation.md`
+- Accessibility Evidence Lane: `docs/accessibility-lane.md`
+- Backlog: `docs/backlog.md`
+- Implementation Plans Index: `docs/implementation-plans/_index.md`
+- Implementation Logs: `docs/implementation-logs/`
+- Vendored Libraries & Notices: `vendor/vendored-libraries.md`, `THIRD_PARTY_NOTICES.md`
 
 ### Appendix D: Diagrams
 
@@ -761,7 +766,8 @@ document.querySelector('#choose').addEventListener('click', async () => {
 | v0.1 | 2026-06-15 | Gary Brooks | Initial draft for review |
 | v0.2 | 2026-06-15 | Gary Brooks | Resolved open questions: added FR-8 + Resource Resolution Module (DR-MR-05) and Vitest/Playwright test tooling (DR-MR-06); updated scope, traceability, Phase 3, and §8 |
 | v0.3 | 2026-06-15 | Gary Brooks | Implementation + tests: extracted pure helpers to `src/paths.js` (DR-MR-07) with Path Helpers component; 11 Vitest unit tests + 6 Playwright E2E tests; `verify` gate green |
-| v0.4 | 2026-07-20 | Gary Brooks | Currency pass (review R-02): flipped Status to Implemented and the Requirements Traceability Matrix to Shipped (FR-1..FR-8, NFR-4 — all had been sitting at their pre-build Draft values despite the project having shipped); corrected the tech-stack table to the actual installed Vitest 4 (node env, no jsdom) and Playwright ^1.53 |
+| v0.4 | 2026-07-20 | Gary Brooks | Currency pass (review R-02): flipped Status to Implemented and the Requirements Traceability Matrix to Shipped (FR-1..FR-8, NFR-4); corrected the tech-stack table to Vitest 4 (node env, no jsdom) and Playwright ^1.61 |
+| v0.5 | 2026-12-16 | Gary Brooks | `MR-MAINT-01` hardening and documentation reconciliation (`R-01`, `R-05`, `R-06`, `R-09`): updated FR-8 Security Constraint and NFR-4 for `SANITISE_CONFIG`, external/scheme `img[src]` stripping (`D-MR-2`) and `<meta>` CSP; mapped Requirements Traceability Matrix to real test specs incl. `e2e/security.spec.ts` (`TC-SEC-01..03`) and `spec/dev-server.spec.ts`; updated Tech Stack, Q4 note, Appendix C and Approval status |
 
 ---
 
@@ -769,8 +775,8 @@ document.querySelector('#choose').addEventListener('click', async () => {
 
 | Role | Name | Signature | Date |
 |------|------|-----------|------|
-| Author | Gary Brooks | Pending | 2026-06-15 |
-| Reviewer | AI assistant (CLAUDE Opus 4.8) | Pending | 2026-06-15 |
+| Author / Owner | Gary Brooks | Approved (shipped; updated under `MR-MAINT-01 v1`) | 2026-12-16 |
+| Reviewer | AI assistant (CLAUDE Opus 4.8; Antigravity Gemini 4 review) | Reviewed (`14e863e`, PR #18) | 2026-12-16 |
 
 ---
 

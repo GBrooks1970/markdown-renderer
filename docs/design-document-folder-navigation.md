@@ -1,11 +1,11 @@
 # Markdown Renderer — Design Document: Folder Tree Navigation & Refresh
 
-**Version:** v0.3
-**Date:** 2026-07-05T00:00:00Z
+**Version:** v0.4
+**Date:** 2026-12-16T00:00:00Z
 **Author:** Gary Brooks
-**Reviewer:** AI assistant (CLAUDE Fable 5)
-**Status:** Draft
-**Extends:** [`design-document.md`](design-document.md) v0.3 (FR-1..FR-8, DR-MR-01..07, Phases 1–3)
+**Reviewer:** AI assistant (CLAUDE Fable 5; reconciled under Antigravity Gemini 4 review)
+**Status:** Implemented
+**Extends:** [`design-document.md`](design-document.md) v0.5 (FR-1..FR-8, DR-MR-01..07, Phases 1–3)
 
 ---
 
@@ -454,7 +454,7 @@ Unlike v0.3 this is not greenfield; the touched seams are:
 - **`renderSidebar` (flat) → `renderTree` + filter mode.** The flat renderer survives as the filter-mode view rather than being deleted — least-change, and FR-5's tests keep their meaning.
 - **`src/paths.js` grows `buildTree`** — same pattern as the existing helpers: pure, global-published, classic-script-safe (no `import`/`export` — permanent constraint per DR-MR-04/07).
 - **`app.js` selection state** is promoted from an implicit "which row has the active class" to an explicit `SidebarState` object, which refresh and filter both need. No other module changes.
-- **`pages.yml` staging list**: no new runtime files are planned (`buildTree` lives in the already-deployed `src/paths.js`), but if any file *is* added it must join the staging `cp` list — that list is the deployment manifest (handover v2 lesson).
+- **GitHub Pages staging list (`.github/workflows/ci.yml` `build-pages` job)**: no new runtime files are planned (`buildTree` lives in the already-deployed `src/paths.js`), and staging explicitly copies runtime assets plus `LICENSE` and `THIRD_PARTY_NOTICES.md` while excluding `src/paths.d.ts` and `vendor/vendored-libraries.md` (`MR-MAINT-01`, Decision `D-MR-4`).
 
 Each structural change lands with its tests in the same commit; `npm run verify` green is the gate throughout.
 
@@ -531,7 +531,7 @@ Scenario: Refresh picks up a newly added file
 - All tooling remains **dev-only**; the shipped page stays build-free (DR-MR-06).
 
 **CI/CD Integration:**
-- Existing `ci.yml` runs `npm run verify` on PR/push; no workflow changes needed.
+- `.github/workflows/ci.yml` runs `npm audit --audit-level=moderate` and `npm run verify` (`verify (Node 24)`), followed by gated `build-pages` and `main`-only `deploy-pages`; `.github/workflows/dependency-audit.yml` runs the weekly scheduled audit.
 
 ---
 
@@ -654,16 +654,18 @@ _None — the features are portfolio-internal ergonomics with no presentation-la
 
 ### Appendix B: References
 
-1. Design v0.3 (base document) — [`design-document.md`](design-document.md)
+1. Design v0.5 (base document) — [`design-document.md`](design-document.md)
 2. MDN — `<details>`: The Details disclosure element — https://developer.mozilla.org/docs/Web/HTML/Element/details
 3. MDN — FileSystemHandle.requestPermission — https://developer.mozilla.org/docs/Web/API/FileSystemHandle/requestPermission
 4. MDN — File System Access API — https://developer.mozilla.org/docs/Web/API/File_System_API
 
 ### Appendix C: Related Documents
 
-- Base design document: `docs/design-document.md` (v0.3 — FR-1..8, DR-MR-01..07)
+- Base design document: `docs/design-document.md` (v0.5 — FR-1..8, DR-MR-01..07)
+- Accessibility lane: `docs/accessibility-lane.md`
+- Backlog: `docs/backlog.md`
+- Implementation plans: `docs/implementation-plans/_index.md`
 - Project README: `readme.md`
-- Handover: `session-notes/markdown-renderer_session-notes_v2_20260705T1602Z.md` (portfolio root)
 
 ### Appendix D: Diagrams
 
@@ -696,6 +698,7 @@ refreshButton.addEventListener('click', async () => {
 | v0.1 | 2026-07-05 | Gary Brooks | Initial draft: FR-9 (refresh), FR-10 (folder tree), FR-11 (drilldown), FR-5 amendment; DR-MR-08..11; Phases 4–5 |
 | v0.2 | 2026-07-05 | Gary Brooks | Resolved open questions Q1 (fallback Refresh re-opens picker) and Q2 (initial tree state collapsed) per proposed answers; no design changes — both confirmed the draft as written |
 | v0.3 | 2026-07-05 | Gary Brooks | Phases 4–5 implemented: `buildTree`/`ancestorsOf`/`restoreTreeState` in `src/paths.js` (+12 unit tests → 23); tree UI, filter mode, refresh in `app.js`; nested `sample-docs/notes/` fixture; E2E suite reworked (6 → 11 tests); traceability → Implemented; `verify` gate green. Implementation note: the fallback's `webkitRelativePath` root-folder prefix is now stripped in enumeration so both backends yield identical folder-relative paths |
+| v0.4 | 2026-12-16 | Gary Brooks | Currency reconciliation (`MR-MAINT-01`, `R-09`): flipped Status from Draft to Implemented, updated Approval block, aligned cross-references with `design-document.md` v0.5 and `.github/workflows/ci.yml` gated Pages staging (`D-MR-4`); notes prototype-safe `Map`/`Set` tree state (`R-03`) and deterministic comparator |
 
 ---
 
@@ -703,8 +706,8 @@ refreshButton.addEventListener('click', async () => {
 
 | Role | Name | Signature | Date |
 |------|------|-----------|------|
-| Author | Gary Brooks | Pending | 2026-07-05 |
-| Reviewer | AI assistant (CLAUDE Fable 5) | Pending | 2026-07-05 |
+| Author / Owner | Gary Brooks | Approved (implemented; reconciled under `MR-MAINT-01 v1`) | 2026-12-16 |
+| Reviewer | AI assistant (CLAUDE Fable 5; Antigravity Gemini 4 review) | Reviewed (`14e863e`, PR #18) | 2026-12-16 |
 
 ---
 

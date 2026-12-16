@@ -1,15 +1,15 @@
 ---
 version: 1
 created: 2026-12-14T21:40Z
-updated: 2026-12-16T18:26Z
+updated: 2026-12-16T18:28Z
 project: markdown-renderer
 type: implementation-plan
 item: MR-MAINT-01
-status: approved
+status: in-progress
 approved: "2026-12-16"
 approved-by: Gary Brooks
 merge-authority: owner
-delivered: pending
+delivered: in-progress
 language: en-GB
 ---
 
