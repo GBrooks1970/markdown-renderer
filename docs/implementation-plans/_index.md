@@ -1,0 +1,16 @@
+---
+version: 1
+created: 2026-12-14T21:40Z
+updated: 2026-12-16T18:26Z
+project: markdown-renderer
+type: implementation-plan-index
+language: en-GB
+---
+
+# Implementation plans
+
+Use [docs/backlog.md](../backlog.md) for current scope. Record each proposal here before seeking explicit owner approval, and keep the history when a design changes.
+
+| Plan | Item | Presented | Status | Delivered |
+|---|---|---|---|---|
+| [Security hardening, functional defects, CI/audit gate and documentation reconciliation v1](2026-12-14_mr-maint-01-security-hardening-and-defects.md) | MR-MAINT-01 | 2026-12-14 | approved (2026-12-16, Gary Brooks; D-MR-1..D-MR-4 (a)) | pending |
