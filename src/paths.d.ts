@@ -35,17 +35,25 @@ export interface MarkdownRendererPaths {
   isExternal(href: string): boolean;
   /** True when `name` ends in .md / .markdown (case-insensitive). */
   isMarkdownPath(name: string): boolean;
-  /** Resolve `ref` against the directory of `baseFilePath`; null when `ref` is empty. */
+  /** Deterministic case-insensitive alphabetical comparator with codepoint tiebreak. */
+  compareNames(a: string, b: string): number;
+  /**
+   * Resolve `ref` against the directory of `baseFilePath` (normalising backslashes);
+   * returns null when `ref` is empty or traverses above the selected folder root.
+   */
   resolvePath(baseFilePath: string, ref: string): string | null;
   /** Nest a flat descriptor list into a tree: dirs first, alphabetical, no empty folders (FR-10). */
   buildTree(descriptors: TreeDescriptor[]): TreeDir;
   /** Folder paths above `relativePath`, outermost first (none for root-level files). */
   ancestorsOf(relativePath: string): string[];
   /** Reconcile expanded/active state with a freshly built tree after refresh (FR-9/FR-11). */
-  restoreTreeState(root: TreeDir, expandedPaths: Iterable<string> & { forEach(cb: (p: string) => void): void }, activePath: string | null): RestoredTreeState;
+  restoreTreeState(
+    root: TreeDir,
+    expandedPaths: Iterable<string> & { forEach(cb: (p: string) => void): void },
+    activePath: string | null,
+  ): RestoredTreeState;
 }
 
 declare global {
-  // eslint-disable-next-line no-var
   var MarkdownRendererPaths: MarkdownRendererPaths;
 }
