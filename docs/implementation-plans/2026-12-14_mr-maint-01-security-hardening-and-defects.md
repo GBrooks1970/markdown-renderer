@@ -1,7 +1,7 @@
 ---
 version: 1
 created: 2026-12-14T21:40Z
-updated: 2026-12-16T18:28Z
+updated: 2026-12-16T18:43Z
 project: markdown-renderer
 type: implementation-plan
 item: MR-MAINT-01
@@ -244,4 +244,21 @@ Order follows specification/design-note first, then isolated commits on branch `
 
 ## Outcome
 
-*To be appended after verified delivery: summary of delivered changes, any deviations from the approved plan and why, captured command outputs, PR references, merge SHAs, live Pages verification and links to the implementation log and paired handover v6.*
+*Pre-merge implementation status (2026-12-16, branch `maint/mr-maint-01-security-hardening-and-defects`, awaiting owner merge authority):*
+
+  - **Delivered scope:** All steps 1-7 of `MR-MAINT-01 v1` implemented cleanly in isolated commits on `maint/mr-maint-01-security-hardening-and-defects` branched from `main` (`2adc1b6`):
+    - `9ab3502` - Approval record (`status: approved`), `_index.md` update, and copied `docs/templates/implementation-plan.template.md`.
+    - `0be65d7` - Specification-first updates to `docs/accessibility-lane.md`, `docs/design-document.md` (v0.5), and `docs/design-document-folder-navigation.md` (v0.4), transitioning plan to `in-progress`.
+    - `85ca35f` - Vendored runtime refresh: `DOMPurify 3.5.1`, `highlight.js 11.12.0`, and `marked 18.4.1` (`https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js`), refreshed upstream licences (`dompurify-3.5.1-LICENSE.txt` containing both upstream Apache-2.0 `LICENSE` and `LICENSE-MPL`, `highlight.js-11.12.0-LICENSE.txt`, `marked-18.4.1-LICENSE.md`), SHA-256 digests in `vendor/vendored-libraries.md`, and updated `THIRD_PARTY_NOTICES.md`.
+    - `7d2403c` - Runtime security, path, lifecycle, focus, ARIA, contrast and dev-server fixes (`index.html`, `styles.css`, `src/paths.js`, `src/paths.d.ts`, `app.js`, `scripts/dev-server.mjs`).
+    - `fa254a0` - Dev-dependency audit remediation (`vitest@4.1.12`, `@playwright/test@1.66.0`, `@axe-core/playwright@4.14.1`, `@types/node@24.19.5`; `npm audit --audit-level=moderate` = 0 vulns), `tsconfig.checkjs.json`, hardened `.github/workflows/ci.yml` (SHA-pinned Node 24 Actions, gated `build-pages` + `main`-only `deploy-pages`), retired `.github/workflows/pages.yml`, and weekly `.github/workflows/dependency-audit.yml`.
+    - `9e6e5d7` - Expanded automated test suite (`spec/paths.spec.ts`, `spec/dev-server.spec.ts`, `e2e/security.spec.ts`, `e2e/renderer.spec.ts`, `e2e/accessibility.spec.ts`).
+  - **Decision `D-MR-1` (`marked 18.4.1`) compatibility outcome:** `marked@18.4.1` removed the root `/marked.min.js` path in favour of the official upstream pre-minified UMD bundle at `lib/marked.umd.js` (59,748 bytes). Loaded as a classic `<script src="vendor/marked.min.js">`, it exposes `window.marked.parse` and `window.marked.setOptions` drop-in with zero `app.js` changes and passes the entire Vitest + Playwright suite (including `file://` CSP). Therefore `marked` was upgraded to `18.4.1` per `D-MR-1 (a)`.
+  - **Verification evidence (local):**
+    - `npm audit --audit-level=moderate`: exit `0`, `0` vulnerabilities (down from 5: 3 high, 2 moderate on pre-fix lockfile).
+    - `npm run typecheck`: exit `0` (`tsc -p tsconfig.spec.json && tsc -p tsconfig.checkjs.json`).
+    - `npm test`: `36 passed (36)` across 2 files (`spec/paths.spec.ts`: 30, `spec/dev-server.spec.ts`: 6).
+    - `npm run test:e2e`: `26 passed (26)` across 3 files (`e2e/renderer.spec.ts`: 16, `e2e/security.spec.ts`: 4, `e2e/accessibility.spec.ts`: 6 covering `S1-S6` with 0 waivers and 0 CSP/page errors).
+    - Mandatory negative controls all verified empirically, including the temporary `--btn-primary-bg: #2f81f7` probe making `S5` fail axe `color-contrast` at `3.74:1` (exit `1`) before restoring `#1f6feb` (`4.63:1`).
+  - **Implementation log & walkthrough:** [`docs/implementation-logs/2026-12-16_mr-maint-01-security-hardening-and-defects.md`](../implementation-logs/2026-12-16_mr-maint-01-security-hardening-and-defects.md) and [`docs/walkthroughs/2026-12-16_mr-maint-01-security-hardening-and-defects.md`](../walkthroughs/2026-12-16_mr-maint-01-security-hardening-and-defects.md).
+  - **Pending owner merge:** Transition frontmatter to `status: implemented`, `delivered: "<YYYY-MM-DD>"`, `delivered-by`, `pull-request`, and `merge-commit` only after owner merge to `main` and live GitHub Pages verification.
