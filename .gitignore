@@ -6,6 +6,8 @@ playwright-report/
 test-results/
 coverage/
 .vitest/
+.results/
+_site/
 
 # OS / editor
 .DS_Store
