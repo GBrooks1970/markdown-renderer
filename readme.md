@@ -7,7 +7,7 @@
 
 # Markdown Renderer
 
-**Updated: 2026-12-16**
+**Updated: 2026-12-21**
 
 A general-purpose, self-contained static HTML page that renders local markdown files. Pick a folder, browse its markdown files in a sidebar, and read any of them as formatted, syntax-highlighted HTML in a scrollable pane. It runs entirely client-side with **no build step and no network connection** — open the page in a browser and use it.
 
@@ -30,20 +30,26 @@ The project is **implemented, security-hardened and tested** (design -> implemen
     dependencies, workflows or scope, write a full proposal from
     [`docs/templates/implementation-plan.template.md`](docs/templates/implementation-plan.template.md),
     index it in `docs/implementation-plans/_index.md`, present it and wait for explicit owner approval.
-  - **May work start or continue?** Record the owner's verbatim approval, date, identity, version
-    and merge authority in the plan, and commit the approved plan and index before changing code or
-    dependencies. Re-check scope and approval on resume or before delegating; if the design changes
-    materially, write a new versioned plan and obtain fresh approval.
-  - **What proves delivery?** Run `npm audit --audit-level=moderate` (0 vulnerabilities) and
-    `npm run verify` (`typecheck` incl. `checkJs`, Vitest unit/dev-server tests, and Playwright
-    functional, security and accessibility suites) locally and in GitHub Actions
-    [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`verify (Node 24)` + `build-pages`
-    staging check) plus [`.github/workflows/dependency-audit.yml`](.github/workflows/dependency-audit.yml).
-    Every change to `main` goes via branch and pull request; the **owner (`Gary Brooks`) authorises
-    every merge** explicitly (no autonomous merging).
-  - **What remains after merge?** Verify the live GitHub Pages deployment serves the updated
-    `index.html`, vendored libraries, `LICENSE` and `THIRD_PARTY_NOTICES.md`, append verified
-    outcome evidence to the plan, and record an immutable log under `docs/implementation-logs/`.
+  - **May work start or continue?** Keep the original approval and identity
+    privately. In the public plan record the owner role, date, version,
+    scope and merge authority. Commit the approved plan and index before
+    implementation. Recheck at start, resume, each iteration and before
+    delegation. Stop on missing, withdrawn or superseded approval. For a
+    material change preserve the original, link the replacement both ways
+    and obtain fresh approval.
+  - **What proves delivery?** Run `npm audit --audit-level=moderate` and
+    `npm run verify` (type checking including `checkJs`, Vitest unit and
+    development-server tests, and Playwright functional, security and
+    accessibility suites). Open a scoped draft. Check `verify (Node 24)`
+    and `build-pages` in [CI](.github/workflows/ci.yml) and the
+    [dependency audit](.github/workflows/dependency-audit.yml) when
+    triggered. The owner authorises each merge separately.
+
+After integration, verify the deployed revision, `index.html`, vendored
+libraries, `LICENSE` and `THIRD_PARTY_NOTICES.md`. Render a local Markdown
+fixture. Record results and skips in the plan and index and keep an
+immutable log under `docs/implementation-logs/`. Update the backlog and
+handover as appropriate.
 
 ---
 
