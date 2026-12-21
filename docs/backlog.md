@@ -6,8 +6,8 @@
 
 # Markdown Renderer — Backlog
 
-**Version:** 5 — `Antigravity_Gemini_4_v1` review findings (`R-01..R-09`) remediated under approved plan `MR-MAINT-01 v1` (PR pending owner merge)
-**Last Updated:** 2026-12-16
+**Version:** 6 — `MR-MAINT-01` merged on `main` (PR #20, `2944833`, 2026-12-21) with post-merge CI and live GitHub Pages verified; zero open risks (project resting)
+**Last Updated:** 2026-12-21
 **Based on:** code review `.review/CODE_REVIEW_Antigravity_Gemini_4_v1_20261213T1505Z/` (`14e863e`, PR #18), PR #19 (`2adc1b6`), and owner-approved plan [`docs/implementation-plans/2026-12-14_mr-maint-01-security-hardening-and-defects.md`](implementation-plans/2026-12-14_mr-maint-01-security-hardening-and-defects.md) (`MR-MAINT-01 v1`, approved 2026-12-16 by Gary Brooks under portfolio umbrella plan `XPS-01 v1`).
 
 This backlog is the project's **source of truth** for item status — handovers narrate, this file
@@ -30,13 +30,19 @@ records. Ordering is by priority score (highest first).
 
 ## Outstanding Risks
 
-### In Progress (PR Open — Awaiting Owner Merge Authority)
+_None — zero open risks. All `Antigravity_Gemini_4_v1` review findings (`R-01..R-09`) were remediated and merged in `MR-MAINT-01` (PR #20, `2944833`, 2026-12-21)._
 
-#### MR-MAINT-01 — Security hardening, functional defects, CI/audit gate and documentation reconciliation — 22 HIGH — IN REVIEW
+---
+
+### Resolved / Shipped
+
+Kept as a record of what has been delivered — do not delete.
+
+#### MR-MAINT-01 — Security hardening, functional defects, CI/audit gate and documentation reconciliation — 22 HIGH — RESOLVED 2026-12-21
 
 - **Source:** `.review/CODE_REVIEW_Antigravity_Gemini_4_v1_20261213T1505Z/` (findings `R-01..R-09`) and portfolio umbrella plan `XPS-01 v1` (Decisions D1, D2, D6).
 - **Plan:** [`docs/implementation-plans/2026-12-14_mr-maint-01-security-hardening-and-defects.md`](implementation-plans/2026-12-14_mr-maint-01-security-hardening-and-defects.md) (approved 2026-12-16 by Gary Brooks; local decisions `D-MR-1..D-MR-4` all `(a)`).
-- **Branch:** `maint/mr-maint-01-security-hardening-and-defects` (consolidated PR targeting `main`; owner merge authority required).
+- **Delivery:** Merged in [PR #20](https://github.com/GBrooks1970/markdown-renderer/pull/20) (`2944833f0394c225873beefa413bd736abefd273`, 2026-12-21); exact-merge `main` CI + Pages run [`50840688683`](https://github.com/GBrooks1970/markdown-renderer/actions/runs/50840688683) passed; live Pages verified HTTP `200` on `/` (with `<meta>` CSP), `/LICENSE`, `/THIRD_PARTY_NOTICES.md` and HTTP `404` on `/src/paths.d.ts`; stale merged remote branch `review/markdown-renderer-codex-v1` pruned.
 - **Implementation summary:**
   - `R-01` (HIGH): Upgraded vendored `DOMPurify` (`3.1.7 -> 3.5.1`, clearing `CVE-2025-15599` & `CVE-2025-26791`), `highlight.js` (`11.10.0 -> 11.12.0`, clearing `CVE-2026-133937`) and `marked` (`14.1.4 -> 18.4.1`, verified drop-in classic-script compatible under `D-MR-1`) with SHA-256 digests and refreshed upstream licences; added explicit `SANITISE_CONFIG`, strict `<meta>` CSP (`img-src 'self' blob:;`, no `'unsafe-inline'`), external/scheme `img[src]` (`data:`/`blob:`/`http:`/`https:`/`//`) and `srcset` stripping (`D-MR-2`), and 4 Playwright security tests (`TC-SEC-01..03` + `file://` CSP smoke).
   - `R-02` (MEDIUM) & `XPS-01` D6: Cleared all 5 dev-only `npm audit` vulnerabilities (`vitest@4.1.12`, `@playwright/test@1.66.0`, `@axe-core/playwright@4.14.1`, `@types/node@24.19.5`), added blocking `npm audit --audit-level=moderate` to CI, and added weekly scheduled `.github/workflows/dependency-audit.yml`.
@@ -44,14 +50,7 @@ records. Ordering is by priority score (highest first).
   - `R-04` (MEDIUM): Fixed fallback picker cancellation hang/listener leak, preserved sidebar status on cancelled refresh, and added monotonic `renderSeq` race guard with immediate stale `blob:` URL revocation.
   - `R-05` (MEDIUM): Preserved keyboard focus and `aria-current="page"` on file activation, added `role="status" aria-live="polite"`, `aria-pressed`, and `:focus-visible` outlines, fixed dark `.btn--primary` (`#1f6feb`, 4.63:1) and light/dark `highlight.js` contrast overrides in `styles.css`, and expanded `docs/accessibility-lane.md` + `e2e/accessibility.spec.ts` to 6 states (`S1-S6`, light + dark, zero waivers, `D-MR-3`).
   - `R-06`, `R-08`, `R-09` (MEDIUM/LOW): Enabled JS static typechecking (`tsconfig.checkjs.json`), consolidated gated `build-pages` (`needs: verify`) and `main`-only `deploy-pages` in `.github/workflows/ci.yml` with 40-char SHA-pinned Node 24 Actions and complete legal notices (`LICENSE`, `THIRD_PARTY_NOTICES.md`), retired `.github/workflows/pages.yml` (`D-MR-4`), added `## Development Workflow` to `readme.md` and `docs/templates/implementation-plan.template.md`, and reconciled `docs/design-document.md` (v0.5) and `docs/design-document-folder-navigation.md` (v0.4).
-- **Local verification evidence:** `npm audit --audit-level=moderate` = `0` vulnerabilities (exit 0); `npm run typecheck` (`tsc` + `checkJs`) clean; Vitest `36/36` (`spec/paths.spec.ts` 30, `spec/dev-server.spec.ts` 6); Playwright `26/26` (16 functional/regression, 4 security, 6 accessibility `S1-S6` with 0 waivers); all mandatory negative controls proven.
-- **Closure condition:** Owner merges the PR after green remote CI (`verify (Node 24)`, `build-pages`, `dependency-audit`) and live GitHub Pages content is verified; backlog item then moves to Resolved / Shipped.
-
----
-
-### Resolved / Shipped
-
-Kept as a record of what has been delivered — do not delete.
+- **Verification evidence:** `npm audit --audit-level=moderate` = `0` vulnerabilities (exit 0); `npm run typecheck` (`tsc` + `checkJs`) clean; Vitest `36/36` (`spec/paths.spec.ts` 30, `spec/dev-server.spec.ts` 6); Playwright `26/26` (16 functional/regression, 4 security, 6 accessibility `S1-S6` with 0 waivers); all mandatory negative controls proven. See [implementation log](implementation-logs/2026-12-16_mr-maint-01-security-hardening-and-defects.md).
 
 #### Code review v1 findings (R-01..R-06) — RESOLVED 2026-07-20
 
@@ -99,22 +98,21 @@ and merged 2026-07-05 (PRs #1 design, #2 implementation).
 
 | Priority | Count | Status Distribution |
 |---|---|---|
-| HIGH (20-30) | 1 | `MR-MAINT-01` (implemented & verified locally; PR open awaiting owner merge) |
-| MEDIUM (10-19) | 0 | All `Antigravity_Gemini_4_v1` MEDIUM findings (`R-02..R-06`) bundled in `MR-MAINT-01` |
-| LOW (0-9) | 0 | All `Antigravity_Gemini_4_v1` LOW findings (`R-07..R-09`) bundled in `MR-MAINT-01` |
-| **Total Open / In Review** | **1** | **0 unactioned; 1 in review (`MR-MAINT-01`)** |
-| Resolved / Shipped | FR-1..FR-11, MR-09, review v1 (R-01..R-06) | all delivered and live |
+| HIGH (20-30) | 0 | — |
+| MEDIUM (10-19) | 0 | — |
+| LOW (0-9) | 0 | — |
+| **Total Open / In Review** | **0** | **0 open; project resting** |
+| Resolved / Shipped | FR-1..FR-11, MR-09, review v1 (R-01..R-06), `MR-MAINT-01` | all delivered and verified live |
 
 ---
 
 ## Potential Next Steps
 
-Not yet prioritised as risks — optional future work once `MR-MAINT-01` merges and live Pages is verified.
+Not yet prioritised as risks — optional future work while the project rests.
 
 ### LOW Priority
-1. **Post-merge housekeeping** — verify live `https://gbrooks1970.github.io/markdown-renderer/` serves hardened `index.html`, `vendor/purify.min.js` (`3.5.1`), `LICENSE` and `THIRD_PARTY_NOTICES.md` (and does not serve `src/paths.d.ts`), prune stale merged remote branch `review/markdown-renderer-codex-v1`, update `MR-MAINT-01` plan frontmatter to `implemented` with merge SHA, and adopt `markdown-renderer: readme.md` in portfolio root `tools/ci/lifecycle-adoption.yml` + paired handover v6.
-2. **Formal close-project run** — verify every public claim and write a terminal FINAL handover once post-merge housekeeping settles.
-3. **Visual-regression baselines** — Playwright screenshot baselines for rendered documents across light and dark themes (parked).
+1. **Formal close-project run** — optional terminal FINAL handover when the owner decides to close the project permanently (post-merge `MR-MAINT-01` Pages verification, branch pruning, `lifecycle-adoption.yml` registration, and paired handover v6 completed on 2026-12-21).
+2. **Visual-regression baselines** — Playwright screenshot baselines for rendered documents across light and dark themes (parked).
 
 ---
 
