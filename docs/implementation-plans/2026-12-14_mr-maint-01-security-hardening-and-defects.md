@@ -1,15 +1,18 @@
 ---
 version: 1
 created: 2026-12-14T21:40Z
-updated: 2026-12-16T18:43Z
+updated: 2026-12-21T16:33Z
 project: markdown-renderer
 type: implementation-plan
 item: MR-MAINT-01
-status: in-progress
+status: implemented
 approved: "2026-12-16"
 approved-by: Gary Brooks
 merge-authority: owner
-delivered: in-progress
+delivered: "2026-12-21"
+delivered-by: Antigravity under Gary Brooks authority
+pull-request: https://github.com/GBrooks1970/markdown-renderer/pull/20
+merge-commit: 2944833f0394c225873beefa413bd736abefd273
 language: en-GB
 ---
 
@@ -261,4 +264,9 @@ Order follows specification/design-note first, then isolated commits on branch `
     - `npm run test:e2e`: `26 passed (26)` across 3 files (`e2e/renderer.spec.ts`: 16, `e2e/security.spec.ts`: 4, `e2e/accessibility.spec.ts`: 6 covering `S1-S6` with 0 waivers and 0 CSP/page errors).
     - Mandatory negative controls all verified empirically, including the temporary `--btn-primary-bg: #2f81f7` probe making `S5` fail axe `color-contrast` at `3.74:1` (exit `1`) before restoring `#1f6feb` (`4.63:1`).
   - **Implementation log & walkthrough:** [`docs/implementation-logs/2026-12-16_mr-maint-01-security-hardening-and-defects.md`](../implementation-logs/2026-12-16_mr-maint-01-security-hardening-and-defects.md) and [`docs/walkthroughs/2026-12-16_mr-maint-01-security-hardening-and-defects.md`](../walkthroughs/2026-12-16_mr-maint-01-security-hardening-and-defects.md).
-  - **Pending owner merge:** Transition frontmatter to `status: implemented`, `delivered: "<YYYY-MM-DD>"`, `delivered-by`, `pull-request`, and `merge-commit` only after owner merge to `main` and live GitHub Pages verification.
+  - **Post-merge verification (2026-12-21):**
+    - Owner merged [PR #20](https://github.com/GBrooks1970/markdown-renderer/pull/20) to `main` at `2944833f0394c225873beefa413bd736abefd273` (`2944833`).
+    - Exact-merge `main` CI and Pages run [`50840688683`](https://github.com/GBrooks1970/markdown-renderer/actions/runs/50840688683) passed (`success`).
+    - Live GitHub Pages verified on `https://gbrooks1970.github.io/markdown-renderer/`: `/` returned HTTP `200` with hardened `<meta http-equiv="Content-Security-Policy">`, `/LICENSE` returned HTTP `200`, `/THIRD_PARTY_NOTICES.md` returned HTTP `200`, and `/src/paths.d.ts` returned HTTP `404` (not published).
+    - Stale merged remote branch `review/markdown-renderer-codex-v1` was pruned; `0` open PRs remain.
+    - Portfolio root close-out pairs handover `v6` and adopts `markdown-renderer: readme.md` in `tools/ci/lifecycle-adoption.yml`.
