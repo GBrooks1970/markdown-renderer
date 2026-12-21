@@ -1,5 +1,5 @@
 ---
-version: 2
+version: 3
 created: 2026-12-14T21:40Z
 updated: 2026-12-21T16:09Z
 project: markdown-renderer
@@ -13,5 +13,5 @@ Use [docs/backlog.md](../backlog.md) for current scope. Record each proposal her
 
 | Plan | Item | Presented | Status | Delivered |
 |---|---|---|---|---|
-| [Markdown Renderer workflow v1](2026-12-21_lifecycle-p7-b4-workflow.md) | LIFECYCLE-P7-B4 | 2026-12-21 | approved by the project owner on 2026-12-21 | pending |
+| [Markdown Renderer workflow v1](2026-12-21_lifecycle-p7-b4-workflow.md) | LIFECYCLE-P7-B4 | 2026-12-21 | in-progress, approved by the project owner on 2026-12-21 | in-progress |
 | [Security hardening, functional defects, CI/audit gate and documentation reconciliation v1](2026-12-14_mr-maint-01-security-hardening-and-defects.md) | MR-MAINT-01 | 2026-12-14 | in-progress (approved 2026-12-16 by Gary Brooks; D-MR-1..D-MR-4 (a)) | in-progress |
