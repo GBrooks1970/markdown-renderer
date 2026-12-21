@@ -1,0 +1,105 @@
+# Weekly dependency and vendored-library audit (XPS-01 D6, MR-MAINT-01 R-02).
+# Read-only permissions only; cannot deploy GitHub Pages.
+# Fails on moderate+ npm advisories and publishes a non-blocking freshness
+# summary comparing pinned vendored runtime libraries against upstream npm.
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/dependency-audit.yml
+      - package.json
+      - package-lock.json
+      - vendor/vendored-libraries.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: dependency-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit dev dependencies (moderate+)
+        run: |
+          mkdir -p .results/audit
+          set +e
+          npm audit --json > .results/audit/npm-audit.json
+          npm audit --audit-level=moderate | tee .results/audit/npm-audit.txt
+          AUDIT_RC=${PIPESTATUS[0]}
+          set -e
+          exit "$AUDIT_RC"
+
+      - name: Check vendored library freshness (advisory)
+        if: always()
+        run: |
+          mkdir -p .results/audit
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { execFileSync } from "node:child_process";
+
+            const doc = fs.readFileSync("vendor/vendored-libraries.md", "utf8");
+            const targets = [
+              { file: "marked.min.js", pkg: "marked" },
+              { file: "purify.min.js", pkg: "dompurify" },
+              { file: "highlight.min.js", pkg: "highlight.js" },
+            ];
+            const lines = ["| Library | Pinned | Latest npm | Status |", "|---|---:|---:|---|"];
+            for (const { file, pkg } of targets) {
+              const escaped = file.replace(".", "\\.");
+              const match = doc.match(new RegExp("\\|\\s*`" + escaped + "`\\s*\\|[^|]+\\|\\s*([^|\\s]+)\\s*\\|"));
+              const pinned = match ? match[1] : "unknown";
+              let latest = "unavailable";
+              try {
+                latest = execFileSync("npm", ["view", pkg, "version"], { encoding: "utf8", timeout: 15000 }).trim();
+              } catch {
+                // Advisory only; keep non-blocking on transient registry errors.
+              }
+              const status = latest === "unavailable"
+                ? "registry unavailable"
+                : pinned === latest
+                  ? "up to date"
+                  : "update available";
+              if (status === "update available") {
+                console.log(`::warning::Vendored ${pkg} (${pinned}) lags upstream npm (${latest}).`);
+              }
+              lines.push(`| ${pkg} | ${pinned} | ${latest} | ${status} |`);
+            }
+            const report = "### Vendored library freshness (advisory)\n\n" + lines.join("\n") + "\n";
+            fs.writeFileSync(".results/audit/vendored-freshness.md", report, "utf8");
+            console.log(report);
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report, "utf8");
+            }
+          '
+
+      - name: Upload audit evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .results/audit/
+          if-no-files-found: error
+          retention-days: 7
